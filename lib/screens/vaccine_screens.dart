@@ -10,6 +10,7 @@ import '../core/session.dart';
 import '../ui/common.dart';
 import 'consultation_screens.dart' show SuggestField;
 import 'pet_screens.dart';
+import 'manual_screen.dart';
 import 'shell.dart';
 
 /// Vacunación (§17.5): atrasadas y próximas, de vacunas y desparasitaciones.
@@ -24,6 +25,7 @@ class VaccinesScreen extends StatelessWidget {
         appBar: AppBar(
           leading: shellMenuButton(context),
           title: const Text('Vacunación'),
+          actions: const [HelpButton()],
           bottom: const TabBar(
             tabs: [
               Tab(text: 'Atrasadas'),
@@ -268,7 +270,7 @@ class HealthTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final next = item.date('next_due_at');
-    final today = DateUtils.dateOnly(DateTime.now());
+    final today = DateUtils.dateOnly(companyNow());
     final overdue = next != null && next.isBefore(today) && item['pending'] != false;
     final pet = item.obj('pet');
     final reminder = showReminder ? item.str('whatsapp_reminder') : null;
@@ -519,8 +521,8 @@ class _DateField extends StatelessWidget {
         final picked = await showDatePicker(
           context: context,
           initialDate: value,
-          firstDate: DateTime.now().subtract(const Duration(days: 365 * 3)),
-          lastDate: DateTime.now(),
+          firstDate: companyNow().subtract(const Duration(days: 365 * 3)),
+          lastDate: companyNow(),
         );
         if (picked != null) onChanged(picked);
       },
@@ -577,7 +579,7 @@ class _VaccinateScreenState extends State<VaccinateScreen> {
   late final _notes = TextEditingController(text: _r.str('notes'));
   late int? _vaccineId = _r.integer('vaccine_id');
   late int _dose = _r.integer('dose_number') ?? 1;
-  late DateTime _applied = DateUtils.dateOnly(_r.date('applied_at') ?? DateTime.now());
+  late DateTime _applied = DateUtils.dateOnly(_r.date('applied_at') ?? companyNow());
   late NextDueMode _nextMode = widget.record == null
       ? NextDueMode.auto
       : (_r.date('next_due_at') != null ? NextDueMode.date : NextDueMode.none);
@@ -756,7 +758,7 @@ class _DewormScreenState extends State<DewormScreen> {
   late final _notes = TextEditingController(text: _r.str('notes'));
   late String _type = _r.str('type') ?? 'internal';
   int? _inventoryId;
-  late DateTime _applied = DateUtils.dateOnly(_r.date('applied_at') ?? DateTime.now());
+  late DateTime _applied = DateUtils.dateOnly(_r.date('applied_at') ?? companyNow());
   late NextDueMode _nextMode = widget.record == null
       ? NextDueMode.auto
       : (_r.date('next_due_at') != null ? NextDueMode.date : NextDueMode.none);

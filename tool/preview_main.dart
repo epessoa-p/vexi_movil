@@ -30,6 +30,7 @@ import 'package:vexi_movil/screens/notifications_screen.dart';
 import 'package:vexi_movil/screens/pet_screens.dart';
 import 'package:vexi_movil/screens/profile_screen.dart';
 import 'package:vexi_movil/screens/reception_screens.dart';
+import 'package:vexi_movil/screens/report_screens.dart';
 import 'package:vexi_movil/screens/shell.dart';
 import 'package:vexi_movil/screens/vaccine_screens.dart';
 import 'package:vexi_movil/ui/common.dart';
@@ -111,7 +112,7 @@ Future<void> main() async {
             )
           : const Scaffold(body: Center(child: CircularProgressIndicator())),
     ),
-    'summary' => const SummaryScreen(),
+    'summary' || 'reports' => ReportsScreen(initial: params['tab']),
     'receivables' => const ReceivablesScreen(),
     'debt' => ClientDebtScreen(clientId: id),
     'pay' => FutureBuilder<Map<String, dynamic>>(

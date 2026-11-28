@@ -107,6 +107,7 @@ class Session extends ChangeNotifier {
   Future<void> _loadProfile() async {
     final json = await api.get('/me');
     profile = Profile.fromJson(json);
+    CompanyClock.offset = Duration(minutes: profile!.company?.utcOffset ?? -240);
     _set(profile!.company == null ? SessionStatus.choosingCompany : SessionStatus.ready);
   }
 

@@ -8,6 +8,7 @@ import '../core/api_client.dart';
 import '../core/models.dart';
 import '../core/session.dart';
 import '../ui/common.dart';
+import 'manual_screen.dart';
 import 'shell.dart';
 
 /// Inventario (§17.7): buscar productos (también con la cámara), stock,
@@ -50,6 +51,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
         appBar: AppBar(
           leading: shellMenuButton(context),
           title: const Text('Inventario'),
+          actions: const [HelpButton()],
           bottom: const TabBar(
             tabs: [
               Tab(text: 'Productos'),
@@ -768,9 +770,9 @@ class _StockMoveScreenState extends State<StockMoveScreen> {
                         onTap: () async {
                           final d = await showDatePicker(
                             context: context,
-                            initialDate: _expires ?? DateTime.now().add(const Duration(days: 365)),
-                            firstDate: DateTime.now().subtract(const Duration(days: 365)),
-                            lastDate: DateTime.now().add(const Duration(days: 365 * 10)),
+                            initialDate: _expires ?? companyNow().add(const Duration(days: 365)),
+                            firstDate: companyNow().subtract(const Duration(days: 365)),
+                            lastDate: companyNow().add(const Duration(days: 365 * 10)),
                           );
                           if (d != null) setState(() => _expires = d);
                         },

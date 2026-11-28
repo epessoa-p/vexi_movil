@@ -12,13 +12,14 @@ import '../ui/common.dart';
 import 'agenda_screens.dart';
 import 'finance_screens.dart';
 import 'pet_screens.dart';
+import 'manual_screen.dart';
 import 'shell.dart';
 
 // ── Piezas compartidas ──────────────────────────────────────────────────────
 
 /// Hora «de pared» de la veterinaria: «2026-11-12T09:00:00-04:00» → 09:00,
 /// sin convertir a la zona del teléfono (así se edita lo que se agendó).
-DateTime? wallTime(String? iso) => iso == null || iso.length < 19 ? null : DateTime.tryParse(iso.substring(0, 19));
+DateTime? wallTime(String? iso) => parseCompanyTime(iso);
 
 String hhmm(TimeOfDay t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
@@ -276,6 +277,7 @@ class _ClientSearchScreenState extends State<ClientSearchScreen> {
       appBar: AppBar(
         leading: widget.pick ? null : shellMenuButton(context),
         title: Text(widget.pick ? 'Elegir propietario' : 'Propietarios'),
+        actions: const [HelpButton()],
       ),
       floatingActionButton: profile.can('clients.create')
           ? FloatingActionButton.extended(
@@ -936,9 +938,9 @@ class _PetFormScreenState extends State<PetFormScreen> {
                 onTap: () async {
                   final picked = await showDatePicker(
                     context: context,
-                    initialDate: _birth ?? DateTime.now().subtract(const Duration(days: 365)),
-                    firstDate: DateTime(DateTime.now().year - 30),
-                    lastDate: DateTime.now(),
+                    initialDate: _birth ?? companyNow().subtract(const Duration(days: 365)),
+                    firstDate: DateTime(companyNow().year - 30),
+                    lastDate: companyNow(),
                     helpText: 'Si no se sabe, una aproximada',
                   );
                   if (picked != null) setState(() => _birth = picked);
@@ -1128,7 +1130,7 @@ class _AppointmentFormScreenState extends State<AppointmentFormScreen> {
     super.initState();
     final a = widget.appointment;
     if (a != null) {
-      final start = wallTime(a.str('starts_at')) ?? DateTime.now();
+      final start = wallTime(a.str('starts_at')) ?? companyNow();
       final end = wallTime(a.str('ends_at'));
       _pet = {...?a.obj('pet'), 'owner': ?a.obj('client')};
       _date = DateUtils.dateOnly(start);
@@ -1141,7 +1143,7 @@ class _AppointmentFormScreenState extends State<AppointmentFormScreen> {
     } else {
       _pet = widget.pet;
       _reason.text = widget.reason ?? '';
-      final now = DateTime.now();
+      final now = companyNow();
       _date = DateUtils.dateOnly(widget.day ?? now);
       // Hoy: la próxima hora en punto. Otro día: a primera hora.
       _time = DateUtils.isSameDay(_date, now)
@@ -1262,8 +1264,8 @@ class _AppointmentFormScreenState extends State<AppointmentFormScreen> {
                   final picked = await showDatePicker(
                     context: context,
                     initialDate: _date,
-                    firstDate: DateTime.now().subtract(const Duration(days: 30)),
-                    lastDate: DateTime.now().add(const Duration(days: 365)),
+                    firstDate: companyNow().subtract(const Duration(days: 30)),
+                    lastDate: companyNow().add(const Duration(days: 365)),
                   );
                   if (picked != null) setState(() => _date = picked);
                 },
@@ -1431,7 +1433,7 @@ class _WaitingRoomScreenState extends State<WaitingRoomScreen> {
     final canEdit = profile.can('appointments.edit');
 
     return Scaffold(
-      appBar: AppBar(leading: shellMenuButton(context), title: const Text('Sala de espera')),
+      appBar: AppBar(leading: shellMenuButton(context), title: const Text('Sala de espera'), actions: const [HelpButton()]),
       floatingActionButton: profile.can('appointments.create')
           ? FloatingActionButton.extended(onPressed: _walkIn, icon: const Icon(Icons.directions_walk), label: const Text('Llegó sin cita'))
           : null,

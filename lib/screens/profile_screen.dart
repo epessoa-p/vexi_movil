@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../core/api_client.dart';
+import '../core/appearance.dart';
 import '../core/session.dart';
 import '../ui/common.dart';
 import 'notifications_screen.dart';
+import 'manual_screen.dart';
 import 'shell.dart';
 
 /// Perfil (§17.8): datos, veterinaria activa, contraseña y cierre de sesión.
@@ -67,7 +69,7 @@ class ProfileScreen extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(leading: shellMenuButton(context), title: const Text('Mi perfil')),
+      appBar: AppBar(leading: shellMenuButton(context), title: const Text('Mi perfil'), actions: const [HelpButton()]),
       body: ListView(
         children: [
           const SizedBox(height: 16),
@@ -107,6 +109,15 @@ class ProfileScreen extends StatelessWidget {
             title: const Text('Notificaciones'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen())),
+          ),
+          ListTile(
+            leading: const Icon(Icons.contrast),
+            title: const Text('Tema'),
+            subtitle: const Text('«Sistema» sigue el modo claro u oscuro del teléfono.'),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: ThemeModePicker(appearance: context.read<Appearance>()),
           ),
           ListTile(
             leading: const Icon(Icons.password),

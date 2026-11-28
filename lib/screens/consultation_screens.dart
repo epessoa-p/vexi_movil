@@ -11,6 +11,7 @@ import '../ui/common.dart';
 import 'hospital_screens.dart' show admitPatient;
 import 'lab_screens.dart';
 import 'reception_screens.dart';
+import 'manual_screen.dart';
 import 'shell.dart';
 
 /// Abre la consulta en la pantalla que corresponde: el formulario si sigue
@@ -115,6 +116,7 @@ class _ConsultationsScreenState extends State<ConsultationsScreen> {
               padding: const EdgeInsets.only(right: 8),
               child: FilterChip(label: const Text('Mías'), selected: _mine, onSelected: (v) => setState(() => _mine = v)),
             ),
+            const HelpButton(),
           ],
         ),
         body: TabBarView(
@@ -271,7 +273,7 @@ class _ConsultationScreenState extends State<ConsultationScreen> {
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
             children: [
-              Text(fmtDayLong(c.date('started_at') ?? DateTime.now()), style: Theme.of(context).textTheme.titleLarge),
+              Text(fmtDayLong(c.date('started_at') ?? companyNow()), style: Theme.of(context).textTheme.titleLarge),
               Text([c.obj('pet')?.str('name'), c.str('veterinarian')].whereType<String>().join(' · ')),
               const SizedBox(height: 8),
               Align(
@@ -1066,9 +1068,9 @@ class _ConsultationEditorState extends State<ConsultationEditor> {
               onTap: () async {
                 final picked = await showDatePicker(
                   context: context,
-                  initialDate: _nextReview ?? DateTime.now().add(const Duration(days: 7)),
-                  firstDate: DateUtils.dateOnly(DateTime.now()),
-                  lastDate: DateTime.now().add(const Duration(days: 730)),
+                  initialDate: _nextReview ?? companyNow().add(const Duration(days: 7)),
+                  firstDate: DateUtils.dateOnly(companyNow()),
+                  lastDate: companyNow().add(const Duration(days: 730)),
                 );
                 if (picked != null) {
                   setState(() {

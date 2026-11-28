@@ -6,6 +6,7 @@ import 'agenda_screens.dart';
 import 'home_screen.dart';
 import 'hospital_screens.dart';
 import 'lab_screens.dart';
+import 'manual_screen.dart';
 import 'shell.dart';
 
 /// Campana (§17.1 / §17.8): pendientes en vivo y novedades con leído / no leído.
@@ -55,7 +56,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       appBar: AppBar(
         leading: shellMenuButton(context),
         title: const Text('Notificaciones'),
-        actions: [TextButton(onPressed: _readAll, child: const Text('Marcar leídas'))],
+        actions: [const HelpButton(), TextButton(onPressed: _readAll, child: const Text('Marcar leídas'))],
       ),
       body: Loader<Map<String, dynamic>>(
         key: _loader,

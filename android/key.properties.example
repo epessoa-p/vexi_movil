@@ -1,0 +1,14 @@
+# Copia este archivo a `key.properties` (en la misma carpeta android/) y completa
+# con los datos del keystore de release de Vexi. NO subir key.properties ni el .jks
+# al repo (ya están en android/.gitignore). Paso a paso: GUIA-FIRMA-RELEASE.md.
+#
+# Crear el keystore (una sola vez), desde android/app/:
+#   "C:\Program Files\Android\Android Studio\jbr\bin\keytool" -genkeypair -v -keystore vexi-release.jks -storetype PKCS12 -keyalg RSA -keysize 2048 -validity 10000 -alias vexi
+#
+# En PKCS12 la clave usa la misma contraseña del keystore: storePassword = keyPassword.
+# storeFile es relativo a android/app/ (o una ruta absoluta con / ).
+
+storePassword=CAMBIA_ESTO
+keyPassword=CAMBIA_ESTO
+keyAlias=vexi
+storeFile=vexi-release.jks

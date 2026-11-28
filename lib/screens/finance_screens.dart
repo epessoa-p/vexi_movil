@@ -8,12 +8,13 @@ import '../core/api_client.dart';
 import '../core/models.dart';
 import '../core/session.dart';
 import '../ui/common.dart';
+import 'manual_screen.dart';
 import 'shell.dart';
 
 /// Para el dueño (§17.13 y §17.9): el resumen económico del período y el
 /// cobro de deudas (quién debe, cuánto y registrar abonos).
 
-bool summaryVisible(Profile p) => p.canUse('estadisticas', 'reports.finance') && p.has('pos');
+
 
 bool receivablesVisible(Profile p) => p.canUse('pos', 'sales.view');
 
@@ -60,8 +61,8 @@ class DeltaChip extends StatelessWidget {
   }
 }
 
-class _Kpi extends StatelessWidget {
-  const _Kpi({required this.label, required this.value, this.delta, this.tone});
+class Kpi extends StatelessWidget {
+  const Kpi({super.key, required this.label, required this.value, this.delta, this.tone});
 
   final String label;
   final String value;
@@ -98,8 +99,8 @@ class _Kpi extends StatelessWidget {
 }
 
 /// Dos tarjetas por fila, del mismo alto.
-class _KpiGrid extends StatelessWidget {
-  const _KpiGrid(this.children);
+class KpiGrid extends StatelessWidget {
+  const KpiGrid(this.children, {super.key});
 
   final List<Widget> children;
 
@@ -129,12 +130,15 @@ class _KpiGrid extends StatelessWidget {
   }
 }
 
-/// Barras de ingresos por día o por mes. Mantener pulsado muestra el importe.
-class _IncomeChart extends StatelessWidget {
-  const _IncomeChart({required this.labels, required this.values});
+/// Barras por día o por mes (importes o cantidades). Tocar una barra muestra su valor.
+class BarsChart extends StatelessWidget {
+  const BarsChart({super.key, required this.labels, required this.values, this.count = false});
 
   final List<String> labels;
   final List<double> values;
+
+  /// Cantidades (consultas) en vez de importes.
+  final bool count;
 
   @override
   Widget build(BuildContext context) {
@@ -142,11 +146,12 @@ class _IncomeChart extends StatelessWidget {
     final top = values.fold<double>(0, math.max);
     final small = Theme.of(context).textTheme.bodySmall;
     final gap = values.length > 20 ? 2.0 : 4.0;
+    String fmt(double v) => count ? fmtNumber(v) : money(context, v);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Máximo ${money(context, top)}', style: small),
+        Text('Máximo ${fmt(top)}', style: small),
         const SizedBox(height: 8),
         SizedBox(
           height: 120,
@@ -156,7 +161,7 @@ class _IncomeChart extends StatelessWidget {
               for (var i = 0; i < values.length; i++)
                 Expanded(
                   child: Tooltip(
-                    message: '${labels[i]}: ${money(context, values[i])}',
+                    message: '${labels[i]}: ${fmt(values[i])}',
                     triggerMode: TooltipTriggerMode.tap,
                     child: Container(
                       margin: EdgeInsets.symmetric(horizontal: gap / 2),
@@ -188,11 +193,14 @@ class _IncomeChart extends StatelessWidget {
 }
 
 /// Filas con su barra proporcional: lo más vendido, métodos de pago, gastos.
-class _ShareList extends StatelessWidget {
-  const _ShareList(this.rows, {this.withQuantity = false});
+class ShareList extends StatelessWidget {
+  const ShareList(this.rows, {super.key, this.withQuantity = false, this.count = false});
 
   final List<Map<String, dynamic>> rows;
   final bool withQuantity;
+
+  /// Cantidades (consultas, pacientes) en vez de importes.
+  final bool count;
 
   @override
   Widget build(BuildContext context) {
@@ -214,7 +222,10 @@ class _ShareList extends StatelessWidget {
                       children: [
                         Expanded(child: Text(r.str('label') ?? '', maxLines: 1, overflow: TextOverflow.ellipsis)),
                         const SizedBox(width: 8),
-                        Text(money(context, r.number('value')), style: const TextStyle(fontWeight: FontWeight.w700)),
+                        Text(
+                          count ? fmtNumber(r.number('value')) : money(context, r.number('value')),
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 4),
@@ -254,7 +265,7 @@ class _ShareList extends StatelessWidget {
   }
 }
 
-IconData _insightIcon(String? key) => switch (key) {
+IconData insightIcon(String? key) => switch (key) {
   'graph-up-arrow' => Icons.trending_up,
   'graph-down-arrow' => Icons.trending_down,
   'dash-lg' => Icons.trending_flat,
@@ -267,90 +278,25 @@ IconData _insightIcon(String? key) => switch (key) {
   _ => Icons.payments_outlined,
 };
 
-// ── Resumen económico ───────────────────────────────────────────────────────
+// ── Resumen económico (pestaña «Resumen» de Reportes) ──────────────────────
 
-class SummaryScreen extends StatefulWidget {
-  const SummaryScreen({super.key});
-
-  @override
-  State<SummaryScreen> createState() => _SummaryScreenState();
-}
-
-class _SummaryScreenState extends State<SummaryScreen> {
-  String _preset = 'this_month';
-  int? _branchId;
-  List<Map<String, dynamic>> _branches = const [];
-
-  @override
-  Widget build(BuildContext context) {
-    final profile = context.watch<Session>().profile!;
-
-    return Scaffold(
-      appBar: AppBar(
-        leading: shellMenuButton(context),
-        title: const Text('Resumen económico'),
-        actions: [
-          if (_branches.isNotEmpty)
-            PopupMenuButton<int?>(
-              tooltip: 'Sucursal',
-              icon: const Icon(Icons.store_outlined),
-              initialValue: _branchId,
-              onSelected: (id) => setState(() => _branchId = id),
-              itemBuilder: (_) => [
-                const PopupMenuItem<int?>(value: null, child: Text('Todas las sucursales')),
-                for (final b in _branches) PopupMenuItem<int?>(value: b['id'] as int, child: Text(b.str('name') ?? '')),
-              ],
-            ),
-        ],
-      ),
-      body: Loader<Map<String, dynamic>>(
-        key: ValueKey('$_preset-$_branchId'),
-        load: () async {
-          final data = await context.session.api.get('/reports/summary', query: {'preset': _preset, 'branch_id': _branchId?.toString()});
-          final branches = data.list('branches');
-          if (mounted && branches.length != _branches.length) setState(() => _branches = branches);
-          return data;
-        },
-        builder: (context, data, reload) => _SummaryBody(
-          data: data,
-          profile: profile,
-          preset: _preset,
-          branchName: _branches.where((b) => b['id'] == _branchId).firstOrNull?.str('name'),
-          onPreset: (p) => setState(() => _preset = p),
-        ),
-      ),
-    );
-  }
-}
-
-class _SummaryBody extends StatelessWidget {
-  const _SummaryBody({required this.data, required this.profile, required this.preset, required this.onPreset, this.branchName});
+/// Períodos para elegir y la línea «Este mes · Sucursal · comparado con…».
+/// La comparten todas las pantallas de reportes.
+class PeriodHeader extends StatelessWidget {
+  const PeriodHeader({super.key, required this.data, required this.preset, required this.onPreset, this.branchName});
 
   final Map<String, dynamic> data;
-  final Profile profile;
   final String preset;
-  final String? branchName;
   final ValueChanged<String> onPreset;
+  final String? branchName;
 
   @override
   Widget build(BuildContext context) {
     final period = data.obj('period') ?? const {};
-    final totals = data.obj('totals') ?? const {};
-    final deltas = data.obj('deltas') ?? const {};
-    final sales = data.obj('sales') ?? const {};
-    final salesDeltas = sales.obj('deltas') ?? const {};
-    final clinic = data.obj('clinic');
-    final chart = data.obj('chart') ?? const {};
-    final withExpenses = data.flag('with_expenses');
-    final muted = TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant);
-    final profit = totals.number('profit') ?? 0;
-    final receivable = data.number('receivable') ?? 0;
-    final overdue = data.number('receivable_overdue') ?? 0;
-    final insights = data.list('insights');
     final previous = period.str('previous_label');
 
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 32),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -373,9 +319,41 @@ class _SummaryBody extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           child: Text(
             [period.str('label'), ?branchName, if (previous != null) 'comparado con $previous'].whereType<String>().join(' · '),
-            style: muted,
+            style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
           ),
         ),
+      ],
+    );
+  }
+}
+
+class SummaryBody extends StatelessWidget {
+  const SummaryBody({super.key, required this.data, required this.profile, required this.preset, required this.onPreset, this.branchName});
+
+  final Map<String, dynamic> data;
+  final Profile profile;
+  final String preset;
+  final String? branchName;
+  final ValueChanged<String> onPreset;
+
+  @override
+  Widget build(BuildContext context) {
+    final totals = data.obj('totals') ?? const {};
+    final deltas = data.obj('deltas') ?? const {};
+    final sales = data.obj('sales') ?? const {};
+    final salesDeltas = sales.obj('deltas') ?? const {};
+    final clinic = data.obj('clinic');
+    final chart = data.obj('chart') ?? const {};
+    final withExpenses = data.flag('with_expenses');
+    final profit = totals.number('profit') ?? 0;
+    final receivable = data.number('receivable') ?? 0;
+    final overdue = data.number('receivable_overdue') ?? 0;
+    final insights = data.list('insights');
+
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 32),
+      children: [
+        PeriodHeader(data: data, preset: preset, onPreset: onPreset, branchName: branchName),
         if (insights.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
@@ -388,7 +366,7 @@ class _SummaryBody extends StatelessWidget {
                     for (final i in insights)
                       ListTile(
                         dense: true,
-                        leading: Icon(_insightIcon(i.str('icon')), color: Theme.of(context).colorScheme.primary),
+                        leading: Icon(insightIcon(i.str('icon')), color: Theme.of(context).colorScheme.primary),
                         title: Text(i.str('text') ?? '', style: Theme.of(context).textTheme.bodyMedium),
                       ),
                   ],
@@ -397,18 +375,18 @@ class _SummaryBody extends StatelessWidget {
             ),
           ),
         const SectionTitle('Dinero'),
-        _KpiGrid([
-          _Kpi(label: 'Ingresos', value: money(context, totals.number('income')), delta: deltas.obj('income')),
-          _Kpi(label: 'Utilidad estimada', value: money(context, profit), delta: deltas.obj('profit'), tone: profit < 0 ? 'danger' : null),
-          _Kpi(label: 'Costo de lo vendido', value: money(context, totals.number('cost')), delta: deltas.obj('cost')),
-          if (withExpenses) _Kpi(label: 'Gastos', value: money(context, totals.number('expenses')), delta: deltas.obj('expenses')),
+        KpiGrid([
+          Kpi(label: 'Ingresos', value: money(context, totals.number('income')), delta: deltas.obj('income')),
+          Kpi(label: 'Utilidad estimada', value: money(context, profit), delta: deltas.obj('profit'), tone: profit < 0 ? 'danger' : null),
+          Kpi(label: 'Costo de lo vendido', value: money(context, totals.number('cost')), delta: deltas.obj('cost')),
+          if (withExpenses) Kpi(label: 'Gastos', value: money(context, totals.number('expenses')), delta: deltas.obj('expenses')),
         ]),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
           child: Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: _IncomeChart(
+              child: BarsChart(
                 labels: [for (final l in (chart['labels'] as List? ?? const [])) '$l'],
                 values: [for (final v in (chart['income'] as List? ?? const [])) (v as num).toDouble()],
               ),
@@ -416,30 +394,30 @@ class _SummaryBody extends StatelessWidget {
           ),
         ),
         const SectionTitle('Ventas'),
-        _KpiGrid([
-          _Kpi(label: 'Vendido', value: money(context, sales.number('total')), delta: salesDeltas.obj('total')),
-          _Kpi(label: 'Ventas', value: fmtNumber(sales.number('count')), delta: salesDeltas.obj('count')),
-          _Kpi(label: 'Ticket promedio', value: money(context, sales.number('ticket')), delta: salesDeltas.obj('ticket')),
-          if (clinic != null) _Kpi(label: 'Consultas', value: fmtNumber(clinic.number('count')), delta: clinic.obj('deltas')?.obj('count')),
+        KpiGrid([
+          Kpi(label: 'Vendido', value: money(context, sales.number('total')), delta: salesDeltas.obj('total')),
+          Kpi(label: 'Ventas', value: fmtNumber(sales.number('count')), delta: salesDeltas.obj('count')),
+          Kpi(label: 'Ticket promedio', value: money(context, sales.number('ticket')), delta: salesDeltas.obj('ticket')),
+          if (clinic != null) Kpi(label: 'Consultas', value: fmtNumber(clinic.number('count')), delta: clinic.obj('deltas')?.obj('count')),
         ]),
         if (clinic != null) ...[
           const SizedBox(height: 8),
-          _KpiGrid([
-            _Kpi(label: 'Pacientes atendidos', value: fmtNumber(clinic.number('patients')), delta: clinic.obj('deltas')?.obj('patients')),
-            _Kpi(label: 'Vacunas aplicadas', value: fmtNumber(clinic.number('vaccines')), delta: clinic.obj('deltas')?.obj('vaccines')),
+          KpiGrid([
+            Kpi(label: 'Pacientes atendidos', value: fmtNumber(clinic.number('patients')), delta: clinic.obj('deltas')?.obj('patients')),
+            Kpi(label: 'Vacunas aplicadas', value: fmtNumber(clinic.number('vaccines')), delta: clinic.obj('deltas')?.obj('vaccines')),
           ]),
         ],
         if (sales.list('top').isNotEmpty) ...[
           const SectionTitle('Lo más vendido'),
-          Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: _ShareList(sales.list('top'), withQuantity: true)),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: ShareList(sales.list('top'), withQuantity: true)),
         ],
         if (data.list('by_method').isNotEmpty) ...[
           const SectionTitle('Cómo te pagaron'),
-          Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: _ShareList(data.list('by_method'))),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: ShareList(data.list('by_method'))),
         ],
         if (withExpenses && data.list('expenses_by_category').isNotEmpty) ...[
           const SectionTitle('En qué se gastó'),
-          Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: _ShareList(data.list('expenses_by_category'))),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: ShareList(data.list('expenses_by_category'))),
         ],
         const SectionTitle('Cuentas'),
         Padding(
@@ -483,7 +461,7 @@ class _SummaryBody extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
           child: Text(
             'Ingresos: lo cobrado menos lo devuelto. Utilidad: ingresos menos el costo de lo vendido y los gastos. '
-            'Los reportes detallados y el Excel están en la web.',
+            'Para descargar en Excel, entra a Reportes en la web.',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodySmall,
           ),
@@ -533,6 +511,7 @@ class _ReceivablesScreenState extends State<ReceivablesScreen> {
         appBar: AppBar(
           leading: shellMenuButton(context),
           title: const Text('Cuentas por cobrar'),
+          actions: const [HelpButton()],
           bottom: const TabBar(
             tabs: [
               Tab(text: 'Deudores'),
@@ -551,8 +530,8 @@ class _ReceivablesScreenState extends State<ReceivablesScreen> {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                     child: _pair([
-                      _Kpi(label: 'Te deben', value: money(context, data.number('total')), tone: 'warning'),
-                      _Kpi(
+                      Kpi(label: 'Te deben', value: money(context, data.number('total')), tone: 'warning'),
+                      Kpi(
                         label: 'Vencido',
                         value: money(context, data.number('overdue_total')),
                         tone: (data.number('overdue_total') ?? 0) > 0 ? 'danger' : null,

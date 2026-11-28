@@ -61,6 +61,18 @@ void main() {
     await tester.tap(find.descendant(of: drawer, matching: find.text('Inventario')));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(AppBar, 'Inventario'), findsOneWidget);
+    // Fuera del trabajo clínico no hay barra de accesos abajo, y Atrás vuelve al Inicio.
+    expect(find.byType(NavigationBar), findsNothing);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Inventario'), findsNothing);
+
+    // En Pacientes (Clínica) sí está.
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Pacientes')));
+    await tester.pumpAndSettle();
+    expect(find.byType(NavigationBar), findsOneWidget);
   });
 
   testWidgets('el editor envía la consulta y finaliza tras confirmar', (tester) async {

@@ -1,3 +1,7 @@
+import 'clock.dart';
+
+export 'clock.dart';
+
 /// Perfil de `GET /me`: con él la app decide qué mostrar. El servidor igual
 /// revalida cada petición; esto solo evita ofrecer lo que no se puede usar.
 class Profile {
@@ -67,7 +71,7 @@ class CompanyRef {
 }
 
 class CompanyInfo {
-  CompanyInfo({required this.id, required this.name, this.currencySymbol, this.phone, this.address, this.logoUrl});
+  CompanyInfo({required this.id, required this.name, this.currencySymbol, this.phone, this.address, this.logoUrl, this.timezone, this.utcOffset});
 
   final int id;
   final String name;
@@ -75,6 +79,10 @@ class CompanyInfo {
   final String? phone;
   final String? address;
   final String? logoUrl;
+  final String? timezone;
+
+  /// Desfase de la veterinaria respecto de UTC, en minutos (Bolivia: −240).
+  final int? utcOffset;
 
   factory CompanyInfo.fromJson(Map<String, dynamic> json) => CompanyInfo(
     id: json['id'] as int,
@@ -83,6 +91,8 @@ class CompanyInfo {
     phone: json['phone'] as String?,
     address: json['address'] as String?,
     logoUrl: json['logo_url'] as String?,
+    timezone: json['timezone'] as String?,
+    utcOffset: json['utc_offset'] is num ? (json['utc_offset'] as num).toInt() : null,
   );
 }
 
@@ -96,7 +106,8 @@ extension JsonRead on Map<String, dynamic> {
 
   bool flag(String key) => this[key] == true;
 
-  DateTime? date(String key) => this[key] == null ? null : DateTime.tryParse('${this[key]}')?.toLocal();
+  /// Fecha en la hora de la veterinaria (ver [parseCompanyTime]).
+  DateTime? date(String key) => parseCompanyTime(this[key]?.toString());
 
   Map<String, dynamic>? obj(String key) => this[key] is Map ? Map<String, dynamic>.from(this[key] as Map) : null;
 

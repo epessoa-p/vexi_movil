@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import 'config.dart';
@@ -95,13 +96,29 @@ class ApiClient {
     try {
       response = await http.Response.fromStream(await _http.send(request).timeout(timeout));
     } on TimeoutException {
+      _log(request, 'sin respuesta en ${timeout.inSeconds} s');
       throw ApiException(0, 'El servidor tarda en responder. Revisa tu conexión e intenta de nuevo.');
-    } on http.ClientException {
+    } on http.ClientException catch (e) {
+      _log(request, 'sin conexión: ${e.message}');
       throw ApiException(0, 'Sin conexión con el servidor. Revisa tu internet.');
     }
 
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return response;
+    }
+
+    _log(request, 'HTTP ${response.statusCode}');
+
+    // Respondió algo que no es la API de Vexi (otro servidor en ese puerto, una
+    // página de error del hosting…): no tiene sentido decir «no encontrado».
+    final isJson = response.headers['content-type']?.contains('json') ?? false;
+    if (!isJson && response.statusCode != 401) {
+      throw ApiException(
+        response.statusCode,
+        kDebugMode
+            ? 'El servidor en $_baseUrl no respondió como la API de Vexi (HTTP ${response.statusCode}). ¿Está corriendo Laravel en esa dirección y puerto?'
+            : 'No se pudo conectar con el servidor de Vexi. Intenta de nuevo en un momento.',
+      );
     }
 
     final decoded = _decode(response.body);
@@ -125,6 +142,11 @@ class ApiClient {
       code: decoded['code'] as String?,
       fieldErrors: errors,
     );
+  }
+
+  /// En depuración, deja en la consola qué petición falló y por qué.
+  void _log(http.BaseRequest request, String what) {
+    if (kDebugMode) debugPrint('[API] ${request.method} ${request.url} → $what');
   }
 
   Map<String, dynamic> _decode(String body) {

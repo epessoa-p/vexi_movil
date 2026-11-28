@@ -4,6 +4,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 
 import 'core/api_client.dart';
+import 'core/appearance.dart';
 import 'core/session.dart';
 import 'screens/auth_screens.dart';
 import 'screens/shell.dart';
@@ -13,29 +14,40 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('es');
 
+  // El tema se lee antes de mostrar nada, para no abrir en claro y saltar a oscuro.
+  final appearance = Appearance();
+  await appearance.load();
+
   final session = Session(ApiClient());
-  runApp(VexiApp(session: session));
+  runApp(VexiApp(session: session, appearance: appearance));
   session.restore();
 }
 
 class VexiApp extends StatelessWidget {
-  const VexiApp({super.key, required this.session});
+  const VexiApp({super.key, required this.session, required this.appearance});
 
   final Session session;
+  final Appearance appearance;
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider.value(
-      value: session,
-      child: MaterialApp(
-        title: 'Vexi',
-        debugShowCheckedModeBanner: false,
-        theme: buildTheme(Brightness.light),
-        darkTheme: buildTheme(Brightness.dark),
-        locale: const Locale('es'),
-        supportedLocales: const [Locale('es')],
-        localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        home: const _Root(),
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: session),
+        ChangeNotifierProvider.value(value: appearance),
+      ],
+      child: Consumer<Appearance>(
+        builder: (context, appearance, _) => MaterialApp(
+          title: 'Vexi',
+          debugShowCheckedModeBanner: false,
+          theme: buildTheme(Brightness.light),
+          darkTheme: buildTheme(Brightness.dark),
+          themeMode: appearance.mode,
+          locale: const Locale('es'),
+          supportedLocales: const [Locale('es')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          home: const _Root(),
+        ),
       ),
     );
   }

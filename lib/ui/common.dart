@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/api_client.dart';
+import '../core/clock.dart';
 import '../core/session.dart';
 
 // ── Tema ────────────────────────────────────────────────────────────────────
@@ -84,7 +85,7 @@ String money(BuildContext context, num? n) => fmtMoney(n, context.read<Session>(
 /// «hace 5 min», «ayer», «12 nov».
 String fmtAgo(DateTime? d) {
   if (d == null) return '';
-  final diff = DateTime.now().difference(d);
+  final diff = companyNow().difference(d);
   if (diff.inMinutes < 1) return 'ahora';
   if (diff.inMinutes < 60) return 'hace ${diff.inMinutes} min';
   if (diff.inHours < 24) return 'hace ${diff.inHours} h';

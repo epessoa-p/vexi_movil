@@ -7,6 +7,8 @@ import '../ui/common.dart';
 import 'agenda_screens.dart';
 import 'finance_screens.dart';
 import 'notifications_screen.dart';
+import 'report_screens.dart';
+import 'manual_screen.dart';
 import 'shell.dart';
 
 /// Inicio (§17.1): saludo, resumen del día, lo que requiere atención y las
@@ -29,7 +31,7 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         leading: shellMenuButton(context),
         title: Text(profile.company?.name ?? 'Vexi'),
-        actions: [_BellButton(onReturn: () => _loader.currentState?.reload())],
+        actions: [_BellButton(onReturn: () => _loader.currentState?.reload()), const HelpButton()],
       ),
       body: Loader<Map<String, dynamic>>(
         key: _loader,
@@ -85,7 +87,7 @@ class _HomeBody extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('${data.str('greeting')}, $firstName', style: textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
-              Text(fmtDayLong(DateTime.now()), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+              Text(fmtDayLong(companyNow()), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
             ],
           ),
         ),
@@ -191,7 +193,7 @@ class _FinanceCard extends StatelessWidget {
         child: Column(
           children: [
             InkWell(
-              onTap: report ? () => openSection(context, Section.summary) : null,
+              onTap: report ? () => openSection(context, Section.reports) : null,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
                 child: Row(

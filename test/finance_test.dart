@@ -6,6 +6,7 @@ import 'package:http/testing.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:vexi_movil/screens/finance_screens.dart';
 import 'package:vexi_movil/screens/home_screen.dart';
+import 'package:vexi_movil/screens/report_screens.dart';
 
 import 'app_test.dart' show json;
 import 'screens_test.dart' show app, sessionWith;
@@ -129,7 +130,7 @@ void main() {
       });
     });
     final session = sessionWith(client, permissions: _owner, features: _features);
-    await tester.pumpWidget(app(session, const SummaryScreen()));
+    await tester.pumpWidget(app(session, const ReportsScreen()));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Ingresaste Bs 380.00'), findsOneWidget);

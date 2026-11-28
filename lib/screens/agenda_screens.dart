@@ -8,6 +8,7 @@ import '../ui/common.dart';
 import 'consultation_screens.dart';
 import 'pet_screens.dart';
 import 'reception_screens.dart';
+import 'manual_screen.dart';
 import 'shell.dart';
 
 /// Agenda (§17.2): citas del día, con «solo mías» y saltos de día.
@@ -19,7 +20,7 @@ class AgendaScreen extends StatefulWidget {
 }
 
 class _AgendaScreenState extends State<AgendaScreen> {
-  DateTime _day = DateUtils.dateOnly(DateTime.now());
+  DateTime _day = DateUtils.dateOnly(companyNow());
   bool _mine = false;
 
   void _shift(int days) => setState(() => _day = _day.add(Duration(days: days)));
@@ -28,8 +29,8 @@ class _AgendaScreenState extends State<AgendaScreen> {
     final picked = await showDatePicker(
       context: context,
       initialDate: _day,
-      firstDate: DateTime.now().subtract(const Duration(days: 365)),
-      lastDate: DateTime.now().add(const Duration(days: 365)),
+      firstDate: companyNow().subtract(const Duration(days: 365)),
+      lastDate: companyNow().add(const Duration(days: 365)),
     );
     if (picked != null) setState(() => _day = picked);
   }
@@ -50,7 +51,7 @@ class _AgendaScreenState extends State<AgendaScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isToday = DateUtils.isSameDay(_day, DateTime.now());
+    final isToday = DateUtils.isSameDay(_day, companyNow());
     final canCreate = context.watch<Session>().profile!.can('appointments.create');
 
     return Scaffold(
@@ -61,8 +62,9 @@ class _AgendaScreenState extends State<AgendaScreen> {
         leading: shellMenuButton(context),
         title: const Text('Agenda'),
         actions: [
-          if (!isToday) TextButton(onPressed: () => setState(() => _day = DateUtils.dateOnly(DateTime.now())), child: const Text('Hoy')),
+          if (!isToday) TextButton(onPressed: () => setState(() => _day = DateUtils.dateOnly(companyNow())), child: const Text('Hoy')),
           IconButton(tooltip: 'Elegir fecha', onPressed: _pick, icon: const Icon(Icons.calendar_today_outlined)),
+          const HelpButton(),
         ],
       ),
       body: Column(
@@ -333,7 +335,7 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
                           StatusChip(badge.str('label') ?? '', tone: badge.str('color')),
                         ],
                       ),
-                      Text(fmtDayLong(a.date('starts_at') ?? DateTime.now())),
+                      Text(fmtDayLong(a.date('starts_at') ?? companyNow())),
                       const SizedBox(height: 12),
                       if (a.str('reason') != null) _Line(Icons.notes, a.str('reason')!),
                       if (a.str('service') != null) _Line(Icons.medical_services_outlined, a.str('service')!),

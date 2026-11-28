@@ -8,6 +8,7 @@ import '../core/session.dart';
 import '../ui/common.dart';
 import 'pet_screens.dart';
 import 'reception_screens.dart' show PetPickerScreen;
+import 'manual_screen.dart';
 import 'shell.dart';
 
 /// Estados clínicos, en el orden en que se eligen (los mismos de la web).
@@ -55,7 +56,7 @@ class _HospitalScreenState extends State<HospitalScreen> {
     final canAdmit = context.watch<Session>().profile!.can('hospitalizations.create');
 
     return Scaffold(
-      appBar: AppBar(leading: shellMenuButton(context), title: const Text('Internados')),
+      appBar: AppBar(leading: shellMenuButton(context), title: const Text('Internados'), actions: const [HelpButton()]),
       floatingActionButton: canAdmit
           ? FloatingActionButton.extended(
               onPressed: () async {
@@ -952,7 +953,7 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
   String? _route;
   int _every = 8;
   int _days = 3;
-  DateTime _start = DateTime.now();
+  DateTime _start = companyNow();
   bool _saving = false;
   ApiException? _error;
 
@@ -974,8 +975,8 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
     final date = await showDatePicker(
       context: context,
       initialDate: _start,
-      firstDate: DateTime.now().subtract(const Duration(days: 7)),
-      lastDate: DateTime.now().add(const Duration(days: 30)),
+      firstDate: companyNow().subtract(const Duration(days: 7)),
+      lastDate: companyNow().add(const Duration(days: 30)),
     );
     if (date == null || !mounted) return;
     final time = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(_start));

@@ -12,6 +12,7 @@ import 'hospital_screens.dart';
 import 'lab_screens.dart';
 import 'reception_screens.dart';
 import 'vaccine_screens.dart';
+import 'manual_screen.dart';
 import 'shell.dart';
 
 /// Buscar mascotas (§17.3) por nombre, microchip o propietario.
@@ -91,7 +92,7 @@ class _PetSearchScreenState extends State<PetSearchScreen> {
       floatingActionButton: profile.can('pets.create') || profile.can('clients.create')
           ? FloatingActionButton.extended(onPressed: _register, icon: const Icon(Icons.add), label: const Text('Registrar'))
           : null,
-      appBar: AppBar(leading: shellMenuButton(context), title: const Text('Pacientes')),
+      appBar: AppBar(leading: shellMenuButton(context), title: const Text('Pacientes'), actions: const [HelpButton()]),
       body: Column(
         children: [
           Padding(

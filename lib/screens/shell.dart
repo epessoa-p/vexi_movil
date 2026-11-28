@@ -12,10 +12,12 @@ import 'home_screen.dart';
 import 'hospital_screens.dart';
 import 'inventory_screens.dart';
 import 'lab_screens.dart';
+import 'manual_screen.dart';
 import 'notifications_screen.dart';
 import 'pet_screens.dart';
 import 'profile_screen.dart';
 import 'reception_screens.dart';
+import 'report_screens.dart';
 import 'vaccine_screens.dart';
 
 /// Secciones de la app. Cada una sabe si el usuario puede usarla, con las
@@ -31,16 +33,20 @@ enum Section {
   hospital('Hospitalización', Icons.local_hospital_outlined, Icons.local_hospital),
   lab('Laboratorio', Icons.biotech_outlined, Icons.biotech),
   inventory('Inventario', Icons.inventory_2_outlined, Icons.inventory_2),
-  summary('Resumen económico', Icons.insights_outlined, Icons.insights),
+  reports('Reportes', Icons.insights_outlined, Icons.insights),
   receivables('Cuentas por cobrar', Icons.request_quote_outlined, Icons.request_quote),
   notifications('Notificaciones', Icons.notifications_outlined, Icons.notifications),
-  profile('Mi perfil', Icons.person_outline, Icons.person);
+  profile('Mi perfil', Icons.person_outline, Icons.person),
+  manual('Manual de usuario', Icons.menu_book_outlined, Icons.menu_book);
 
   const Section(this.label, this.icon, this.selectedIcon);
 
   final String label;
   final IconData icon;
   final IconData selectedIcon;
+
+  /// Si muestra la barra de accesos de abajo (Inicio, Agenda, Pacientes, Menú).
+  bool get withBottomBar => groupOf(this) == NavGroup.principal ? this == Section.home : groupOf(this) == NavGroup.clinica;
 
   bool allowedFor(Profile p) => switch (this) {
     Section.agenda => p.canUse('agenda', 'appointments.view'),
@@ -52,7 +58,7 @@ enum Section {
     Section.hospital => p.canUse('hospitalizacion', 'hospitalizations.view'),
     Section.lab => labVisible(p),
     Section.inventory => p.canUse('inventario', 'products.view'),
-    Section.summary => summaryVisible(p),
+    Section.reports => reportsVisible(p),
     Section.receivables => receivablesVisible(p),
     _ => true,
   };
@@ -68,10 +74,11 @@ enum Section {
     Section.hospital => const HospitalScreen(),
     Section.lab => const LabScreen(),
     Section.inventory => const InventoryScreen(),
-    Section.summary => const SummaryScreen(),
+    Section.reports => const ReportsScreen(),
     Section.receivables => const ReceivablesScreen(),
     Section.notifications => const NotificationsScreen(),
     Section.profile => const ProfileScreen(),
+    Section.manual => const ManualScreen(),
   };
 }
 
@@ -79,23 +86,14 @@ enum Section {
 /// colores que el menú de la web (Reportes va en Principal; Agenda, pacientes
 /// y propietarios, en Clínica).
 const _groups = <(NavGroup, List<Section>)>[
-  (NavGroup.principal, [Section.home, Section.summary]),
+  (NavGroup.principal, [Section.home, Section.reports]),
   (
     NavGroup.clinica,
-    [
-      Section.agenda,
-      Section.waiting,
-      Section.patients,
-      Section.clients,
-      Section.consultations,
-      Section.vaccines,
-      Section.hospital,
-      Section.lab,
-    ],
+    [Section.agenda, Section.waiting, Section.patients, Section.clients, Section.consultations, Section.vaccines, Section.hospital, Section.lab],
   ),
   (NavGroup.ventas, [Section.receivables]),
   (NavGroup.inventario, [Section.inventory]),
-  (NavGroup.cuenta, [Section.notifications, Section.profile]),
+  (NavGroup.cuenta, [Section.notifications, Section.profile, Section.manual]),
 ];
 
 /// La sección del menú (y su color) a la que pertenece cada pantalla.
@@ -147,6 +145,9 @@ class AppShellState extends State<AppShell> {
     tabs = _bottom.where(sections.contains).toList();
   }
 
+  /// La sección que se está viendo (la usa el botón de ayuda).
+  Section get current => _current;
+
   void openDrawer() => _scaffold.currentState?.openDrawer();
 
   void select(Section section) => setState(() {
@@ -158,6 +159,18 @@ class AppShellState extends State<AppShell> {
   Widget build(BuildContext context) {
     final inTabs = tabs.indexOf(_current);
 
+    // Atrás (botón o gesto del teléfono) desde otra sección vuelve al Inicio
+    // en vez de cerrar la app; desde el Inicio, sí sale.
+    return PopScope(
+      canPop: _current == Section.home,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) select(Section.home);
+      },
+      child: _shell(context, inTabs),
+    );
+  }
+
+  Widget _shell(BuildContext context, int inTabs) {
     return Scaffold(
       key: _scaffold,
       drawer: AppDrawer(
@@ -168,29 +181,31 @@ class AppShellState extends State<AppShell> {
           select(s);
         },
       ),
-      body: IndexedStack(
-        index: sections.indexOf(_current),
-        children: [for (final s in sections) _visited.contains(s) ? s.screen() : const SizedBox.shrink()],
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: inTabs >= 0 ? inTabs : tabs.length,
-        onDestinationSelected: (i) => i < tabs.length ? select(tabs[i]) : openDrawer(),
-        // El indicador toma el color de la sección actual, como en el drawer y la web.
-        indicatorColor: groupOf(_current).soft(context, .18),
-        destinations: [
-          for (final s in tabs)
-            NavigationDestination(
-              icon: Icon(s.icon),
-              selectedIcon: Icon(s.selectedIcon, color: groupOf(s).ink(context)),
-              label: s.label,
+      body: IndexedStack(index: sections.indexOf(_current), children: [for (final s in sections) _visited.contains(s) ? s.screen() : const SizedBox.shrink()]),
+      // Solo en el trabajo del día (inicio y clínica), donde se salta seguido
+      // entre agenda y pacientes. En reportes, cobros, inventario o el perfil
+      // estorba: ahí se vuelve con ☰ o con Atrás.
+      bottomNavigationBar: !_current.withBottomBar
+          ? null
+          : NavigationBar(
+              selectedIndex: inTabs >= 0 ? inTabs : tabs.length,
+              onDestinationSelected: (i) => i < tabs.length ? select(tabs[i]) : openDrawer(),
+              // El indicador toma el color de la sección actual, como en el drawer y la web.
+              indicatorColor: groupOf(_current).soft(context, .18),
+              destinations: [
+                for (final s in tabs)
+                  NavigationDestination(
+                    icon: Icon(s.icon),
+                    selectedIcon: Icon(s.selectedIcon, color: groupOf(s).ink(context)),
+                    label: s.label,
+                  ),
+                NavigationDestination(
+                  icon: const Icon(Icons.menu),
+                  selectedIcon: Icon(_current.selectedIcon, color: groupOf(_current).ink(context)),
+                  label: inTabs >= 0 ? 'Menú' : _current.label,
+                ),
+              ],
             ),
-          NavigationDestination(
-            icon: const Icon(Icons.menu),
-            selectedIcon: Icon(_current.selectedIcon, color: groupOf(_current).ink(context)),
-            label: inTabs >= 0 ? 'Menú' : _current.label,
-          ),
-        ],
-      ),
     );
   }
 }
@@ -338,11 +353,7 @@ class _GroupHeader extends StatelessWidget {
             width: 26,
             height: 26,
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color.lerp(group.color, Colors.white, .2)!, group.color],
-              ),
+              gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color.lerp(group.color, Colors.white, .2)!, group.color]),
               borderRadius: BorderRadius.circular(8),
               boxShadow: [BoxShadow(color: group.color.withValues(alpha: .3), blurRadius: 6, offset: const Offset(0, 2))],
             ),
@@ -353,9 +364,7 @@ class _GroupHeader extends StatelessWidget {
             child: Text(
               group.label.toUpperCase(),
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(
-                context,
-              ).textTheme.labelMedium?.copyWith(color: group.ink(context), fontWeight: FontWeight.w800, letterSpacing: .6),
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(color: group.ink(context), fontWeight: FontWeight.w800, letterSpacing: .6),
             ),
           ),
         ],

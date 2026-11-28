@@ -7,16 +7,20 @@ App Flutter del SaaS veterinario Vexi. Habla con la API v1 de `../vexi_web`
 
 ```bash
 flutter pub get
-# Emulador Android contra el servidor local (php artisan serve en el puerto 8000):
+# Depuración: usa el servidor local http://192.168.0.13:8070/api/v1
 flutter run
-# Contra otro servidor:
-flutter run --dart-define=API_URL=https://app.ejemplo.com/api/v1
+# Compilado (release): usa producción
+flutter build apk --release
+# Forzar otra URL en cualquiera de los dos:
+flutter run --dart-define=API_URL=http://otra-ip:8070/api/v1
 ```
 
-Sin `API_URL` se usa `http://10.0.2.2:8000/api/v1` (el «localhost» de la
-computadora visto desde el emulador). El tráfico `http://` solo está permitido
-en depuración (`android/app/src/debug/AndroidManifest.xml`); en producción la
-API debe ir por `https://`.
+Las dos URLs están en `lib/core/config.dart` (`localApiUrl` y `productionApiUrl`).
+El servidor local debe escuchar en la red, no solo en localhost:
+`php artisan serve --host=0.0.0.0 --port=8070`, y el teléfono debe estar en la
+misma red. El tráfico `http://` solo está permitido en depuración
+(`android/app/src/debug/AndroidManifest.xml`); en producción la API debe ir por
+`https://`.
 
 Usuarios demo: `vet@veterinariademo.test`, `admin@veterinariademo.test`
 (contraseña `Admin@1234`).

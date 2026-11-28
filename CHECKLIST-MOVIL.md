@@ -163,7 +163,8 @@ servidor revalida todo.
 ## 13. Reportes
 
 - [x] Resumen para el dueño: ingresos, utilidad, ventas y consultas del período con comparación, lo más vendido, cómo te pagaron y en qué se gastó
-- 🖥️ Reportes detallados y exportación a Excel
+- [x] Reportes con las mismas pantallas de la web: Resumen, Finanzas, Ventas, Clínica e Inventario, por período y sucursal, con las mismas reglas de plan y permiso — API: `GET /reports`, `GET /reports/{seccion}`
+- 🖥️ Exportación a Excel
 
 ## 14. Notificaciones
 

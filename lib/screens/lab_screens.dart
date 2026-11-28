@@ -11,6 +11,7 @@ import '../core/session.dart';
 import '../ui/common.dart';
 import 'consultation_screens.dart';
 import 'reception_screens.dart';
+import 'manual_screen.dart';
 import 'shell.dart';
 
 // ── Piezas ──────────────────────────────────────────────────────────────────
@@ -135,6 +136,7 @@ class _LabScreenState extends State<LabScreen> {
               padding: const EdgeInsets.only(right: 8),
               child: FilterChip(label: const Text('Míos'), selected: _mine, onSelected: (v) => setState(() => _mine = v)),
             ),
+            const HelpButton(),
           ],
           bottom: const TabBar(
             tabs: [
@@ -849,7 +851,7 @@ class LabResultsEditor extends StatefulWidget {
 class _LabResultsEditorState extends State<LabResultsEditor> {
   late final List<_ResultRow> _rows = [for (final r in widget.lab.list('rows')) _ResultRow(r)];
   late final _notes = TextEditingController(text: widget.lab.str('result_notes'));
-  late DateTime _date = widget.lab.date('result_date') ?? DateTime.now();
+  late DateTime _date = widget.lab.date('result_date') ?? companyNow();
   int? _responsible;
   List<Map<String, dynamic>> _professionals = const [];
   ApiException? _error;
@@ -969,8 +971,8 @@ class _LabResultsEditorState extends State<LabResultsEditor> {
               final picked = await showDatePicker(
                 context: context,
                 initialDate: _date,
-                firstDate: DateTime.now().subtract(const Duration(days: 365)),
-                lastDate: DateTime.now(),
+                firstDate: companyNow().subtract(const Duration(days: 365)),
+                lastDate: companyNow(),
               );
               if (picked != null) setState(() => _date = picked);
             },

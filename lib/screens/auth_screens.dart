@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -76,15 +78,50 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _obscure = true;
   ApiException? _error;
 
+  // Bloqueo por intentos fallidos: hasta cuándo, por qué (`account` o `ip`) y
+  // de qué correo. Mientras dure, el botón queda desactivado con la cuenta regresiva.
+  int _secondsLeft = 0;
+  String? _lockReason;
+  String? _lockedEmail;
+  Timer? _ticker;
+
+  @override
+  void initState() {
+    super.initState();
+    // Con la cuenta bloqueada (no la conexión), otro correo sí puede intentar.
+    _email.addListener(() => setState(() {}));
+  }
+
+  bool get _locked =>
+      _secondsLeft > 0 && (_lockReason != 'account' || _email.text.trim().toLowerCase() == _lockedEmail);
+
+  void _lock(ApiException e) {
+    _secondsLeft = e.retryAfter ?? 60;
+    _lockReason = e.reason ?? 'ip';
+    _lockedEmail = _email.text.trim().toLowerCase();
+    _ticker?.cancel();
+    _ticker = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) return timer.cancel();
+      setState(() {
+        _secondsLeft--;
+        if (_secondsLeft <= 0) {
+          timer.cancel();
+          _error = null;
+        }
+      });
+    });
+  }
+
   @override
   void dispose() {
+    _ticker?.cancel();
     _email.dispose();
     _password.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
-    if (!_form.currentState!.validate()) return;
+    if (_locked || !_form.currentState!.validate()) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -92,7 +129,12 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       await context.read<Session>().login(_email.text.trim(), _password.text, _deviceName());
     } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e);
+      if (mounted) {
+        setState(() {
+          _error = e;
+          if (e.isLocked) _lock(e);
+        });
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -107,7 +149,8 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final notice = context.watch<Session>().notice;
-    final general = _error != null && _error!.fieldErrors.isEmpty ? _error!.message : notice;
+    final locked = _locked;
+    final general = locked ? null : (_error != null && _error!.fieldErrors.isEmpty && !_error!.isLocked ? _error!.message : notice);
 
     return Scaffold(
       body: SafeArea(
@@ -124,6 +167,10 @@ class _LoginScreenState extends State<LoginScreen> {
                     children: [
                       const _Brand(),
                       const SizedBox(height: 32),
+                      if (locked) ...[
+                        _LockCard(ip: _lockReason == 'ip', wait: _clock(_secondsLeft)),
+                        const SizedBox(height: 16),
+                      ],
                       if (general != null) ...[
                         Card(
                           color: Theme.of(context).colorScheme.errorContainer,
@@ -165,11 +212,11 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       const SizedBox(height: 24),
                       FilledButton(
-                        onPressed: _busy ? null : _submit,
+                        onPressed: _busy || locked ? null : _submit,
                         style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
                         child: _busy
                             ? const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
-                            : const Text('Ingresar'),
+                            : Text(locked ? 'Bloqueado · ${_clock(_secondsLeft)}' : 'Ingresar'),
                       ),
                       const SizedBox(height: 16),
                       Text(
@@ -183,6 +230,43 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// «4:59», «0:07».
+String _clock(int seconds) => '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+
+/// Aviso de bloqueo por intentos fallidos, con la cuenta regresiva.
+class _LockCard extends StatelessWidget {
+  const _LockCard({required this.ip, required this.wait});
+
+  final bool ip;
+  final String wait;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      color: scheme.tertiaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.lock_clock_outlined, color: scheme.onTertiaryContainer),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                ip
+                    ? 'Hubo demasiados intentos fallidos desde esta conexión. Por seguridad, podrás volver a intentar en $wait.'
+                    : 'Por seguridad, esta cuenta quedó bloqueada por demasiados intentos fallidos. Podrás volver a intentar en $wait, o pide al administrador que la desbloquee.',
+                style: TextStyle(color: scheme.onTertiaryContainer),
+              ),
+            ),
+          ],
         ),
       ),
     );

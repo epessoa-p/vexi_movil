@@ -12,12 +12,21 @@ import 'config.dart';
 /// `permission_denied`, `subscription_inactive`, …) y `fieldErrors` trae los
 /// mensajes de validación por campo (HTTP 422).
 class ApiException implements Exception {
-  ApiException(this.status, this.message, {this.code, this.fieldErrors = const {}});
+  ApiException(this.status, this.message, {this.code, this.fieldErrors = const {}, this.retryAfter, this.reason});
 
   final int status;
   final String message;
   final String? code;
   final Map<String, String> fieldErrors;
+
+  /// Segundos que hay que esperar antes de reintentar (HTTP 429), si el servidor lo dice.
+  final int? retryAfter;
+
+  /// Por qué se bloqueó el inicio de sesión: `account` (ese correo) o `ip` (esta conexión).
+  final String? reason;
+
+  /// Inicio de sesión bloqueado por intentos fallidos o por demasiadas peticiones.
+  bool get isLocked => status == 429;
 
   bool get isUnauthorized => status == 401;
   bool get isOffline => status == 0;
@@ -141,6 +150,8 @@ class ApiClient {
       (decoded['message'] as String?) ?? _fallbackMessage(response.statusCode),
       code: decoded['code'] as String?,
       fieldErrors: errors,
+      retryAfter: (decoded['retry_after'] as num?)?.toInt() ?? int.tryParse(response.headers['retry-after'] ?? ''),
+      reason: decoded['reason'] as String?,
     );
   }
 

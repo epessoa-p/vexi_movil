@@ -97,6 +97,7 @@ class _NotificationTile extends StatelessWidget {
     'patient_arrived' => Icons.meeting_room_outlined,
     'lab_completed' => Icons.science_outlined,
     'payment_received' => Icons.payments_outlined,
+    'login_locked' => Icons.lock_person_outlined,
     _ => Icons.notifications_outlined,
   };
 

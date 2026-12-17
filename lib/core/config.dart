@@ -9,7 +9,7 @@ import 'package:flutter/foundation.dart';
 ///   flutter run --dart-define=API_URL=http://otra-ip:8070/api/v1
 class AppConfig {
   /// Servidor de desarrollo en la red local (la PC con `php artisan serve --host=0.0.0.0 --port=8070`).
-  static const localApiUrl = 'http://192.168.0.13:8070/api/v1';
+  static const localApiUrl = 'http://192.168.0.10:8070/api/v1';
 
   /// Servidor de producción. TODO: reemplazar por el dominio real.
   static const productionApiUrl = 'https://app.vexi.com/api/v1';

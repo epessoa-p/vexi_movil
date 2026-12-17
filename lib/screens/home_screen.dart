@@ -297,6 +297,8 @@ class AlertTile extends StatelessWidget {
     'doses' => Section.hospital,
     'vaccines' => Section.vaccines,
     'out' || 'low' || 'expired' || 'expiring' => Section.inventory,
+    'receivables_overdue' => Section.receivables,
+    'lab_late' => Section.lab,
     _ => null,
   };
 
@@ -311,6 +313,12 @@ class AlertTile extends StatelessWidget {
     'expired' => Icons.event_busy,
     'low' => Icons.trending_down,
     'expiring' => Icons.hourglass_bottom,
+    'cash_stale' => Icons.point_of_sale_outlined,
+    'receivables_overdue' => Icons.request_quote_outlined,
+    'payables_overdue' => Icons.local_shipping_outlined,
+    'basics_pending' => Icons.bolt_outlined,
+    'lab_late' => Icons.biotech_outlined,
+    'subscription_ending' => Icons.event_repeat_outlined,
     _ => Icons.info_outline,
   };
 
